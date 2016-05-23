@@ -1,48 +1,152 @@
 # Installation
 
 ```bash
-gem install flame
+$ gem install flame
 ```
 
-# Rackup
-
-Use `run MyProject::Application` or `run MyProject::Application.new`
-
 # Application
+
+## Rackup
+
+```ruby
+run MyProject::Application # or `run MyProject::Application.new`
+```
 
 ## Mounting
 
 Mount controllers in application-class by `mount` method.
 
-`mount ParentController` will mounting ParrentController-class with all methods (GET requests) at `'/parent'`
+Namespace path as class-name without `Controller` or `Ctrl` by default.
 
-For other path specify it as argument: `mount ParentController, '/new_path'`
+Paths and HTTP-methods for controller's public-methods as REST and others as GET by default.
 
-For others HTTP methods use block as route-refines:
+Mounting `ParrentController`:
+```ruby
+# parent_controller.rb
+
+class ParentController < Flame::Controller
+  def hello_world
+    'Hello, world!'
+  end
+
+  def my_name(name, last_name = nil)
+    "My name is #{name} #{last_name}"
+  end
+
+  def bye
+    'Bye!'
+  end
+end
+
+# rest_controller.rb
+
+class RESTController < Flame::Controller
+  def index
+    view # :index
+  end
+
+  def new
+    view # :new
+  end
+
+  def create
+    Model.create(model_params)
+    redirect :index
+  end
+
+  def show(id)
+    @model = Model.first(id)
+    view # :show
+  end
+
+  def update(id)
+    @model = Model.first(id)
+    @model.update(model_params)
+    redirect :show
+  end
+
+  def delete(id)
+    @model = Model.first(id)
+    @model.destroy
+    redirect :index
+  end
+
+  private
+
+  def model_params
+    params[:model]
+  end
+end
+
+# application.rb
+
+# ...
+
+mount ParentController
+  ## path => '/parent'
+  ## routes =>
+  ##   GET '/parent/hello' => :hello
+  ##   GET '/parent/my_name/:name/:?last_name' => :my_name
+  ##   GET '/parent/bye' => :bye
+
+mount RESTController, '/model'
+  ## path => '/model'
+  ## routes =>
+  ##   GET '/' => :index
+  ##   GET '/new' => :new
+  ##   POST '/' => :create
+  ##   GET '/:id' => :show
+  ##   PUT '/:id' => :update
+  ##   DELETE '/:id' => :delete
+# ...
+```
+
+For other path specify it as argument:
+```ruby
+mount ParentController, '/other_path'
+  ## path => '/other_path'
+```
+
+For others HTTP methods or URL-paths use block as route-refines:
 
 ```ruby
-module MyProject
-  class Application < Flame::Application
-    mount ParentController do # default path will be '/parent'
-      post '/create', :create_object
-      put :update_object # default path same as method name
+mount ParentController do
+  get '/hello', :hello_world
+    ## `get` - HTTP-method
+    ## '/hello' - new URL-path
+    ## :hello_world - controller's method name
+  post :bye
+    ## `post` - HTTP-method
+    ## URL-path as method-name by default
+    ## :bye - controller's method name
 
-      defaults # this method is require for blocks in mount (after refining HTTP methods)
-      # if not all controller-methods are refining
-      # it's including REST defaults
+  defaults
+    ## if you don't refine all public-method of controller (as `:my_name` for now)
+    ## you must write this method in block after all refining
+    ## for mounting remaining methods by default
+    ## (REST-matching, or with GET HTTP-method and path as method-name)
 
-      # You can mount children controllers
-      mount ChildController, '/children' # path will be '/parent/children'
-    end
-  end
+  # You can mount children controllers
+  mount ChildController, '/children' # path will be '/parent/children'
 end
 ```
 
-You must specify method-arguments in path when refining: `get '/hello/:name', :hello` for `hello(name)`
+You must specify method-arguments in path when refining:
+```ruby
 
-For method `hello(first_name, last_name = nil)` default path will be `'/hello/:first_name/:?last_name'`
+# controller.rb
 
-`:first_name` - required argument, `:?last_name` - not required.
+  def hello(first_name, last_name = nil)
+  end
+
+# application.rb
+
+  ## default path => '/hello/:first_name/:?last_name'
+  ##   :first_name - required argument
+  ##   :?last_name - not required
+  get '/hello_world/:first_name/:?last_name', :hello
+
+```
 
 ### REST
 
@@ -56,17 +160,28 @@ put '/:id', :update
 delete '/:id', :delete
 ```
 
-`:show`, `:update` and `:delete` methods by default must have `id` argument: `def show(id)` for example.
+`:show`, `:update` and `:delete` methods by default must have `id` argument:
+```ruby
+# controller.rb
+
+  def show(id)
+  end
+
+```
 
 ## Config
 
-Application config available for `config` method. Config-object like a Hash.
+Application config available by `config` method. Config-object like a Hash.
 
-Root directory of application: `config[:root_dir]`
+Root directory of application available by `config[:root_dir]`
 
 Also available `:public_dir`, `:views_dir` and `:config_dir`
 
-Config options may be proc and called by `#[]`: `config[:locales_dir] = proc { File.join(config[:root_dir], 'locales' }`
+Config options may be proc and called by `#[]`:
+```ruby
+config[:locales_dir] = proc { File.join(config[:root_dir], 'locales' }
+# config[:locales_dir] => '%app_root_dir%/locales'
+```
 
 Environment also available: `config[:environment] # => ENV['RACK_ENV'] or 'development'`
 
@@ -74,9 +189,16 @@ Config-object available from controllers
 
 # Controllers
 
+## Scopes
+
 Public instance methods (not inherited) - your actions.
 
-`execute` method is wrapper for any action execute, action-name (method-name) is argument. In this method you can invoke before-hooks, called method (`super`) and after-hooks. Also you can handling errors by `rescue` (re-raising of exception is recommended).
+`execute` protected method is wrapper for any action execute, action-name (method-name) is argument.
+In this method you can write or invoke before-hooks, than call `super` (for ancestors `execute` method, and in the end of target-method call), then and after-hooks.
+`execute` method can be mixed by `include` or `prepend`.
+Also you can handling errors in `execute` method by `rescue` (re-raising of exception is recommended).
+
+Private methods for helpers (`model_params`, for example).
 
 Get current response body: `body`. Set: `body 'New body'`.
 
@@ -84,7 +206,7 @@ Get current response body: `body`. Set: `body 'New body'`.
 
 Also available as Hash `request.headers`, `response.headers`, `cookies` and `session`.
 
-`view` or `render` receive file-name of template (and options for Tilt), and return rendering file as String.
+`view` or `render` (alias) receive file-name of template as String or Symbol (and options for Tilt), and return rendering file as String.
 
 `path_to` method for building path to the controller and it's action: `path_to ArticlesController, :show, id: 2` for `show(id)` method of ArticlesController.
 
@@ -93,31 +215,19 @@ Return value of called method (action) will be body of response.
 ```ruby
 module MyProject
   class SiteController < Flame::Controller
+    ## public method - end-point
     def index
-      view :index # or just `view` (default name of template is method-name)
+      view # or `view :index` (default name of template is method-name)
     end
   end
 
   class APIController < Flame::Controller
     include APIHelper # That's out helper module! Described below
 
+    ## public method - end-point
+    ## returns Hash
     def index
       { result: 'success', data: 'Welcome!' }
-    end
-
-    protected
-
-    # Method for overriding controller executing (any route)
-    def execute(method)
-      # before hooks
-      check_access!
-      # You can also check which method is calling (`method` argument)
-      super # execute calling method
-      # after hooks
-      to_json body
-    rescue => exception # 500 error handling
-      body render :'errors/500' # `render` is alias for `view`
-      raise exception # needing for base-controllers or helpers
     end
 
     # And 404 handling!
@@ -141,6 +251,22 @@ module MyProject
       response.headers[Rack::CONTENT_TYPE] = 'application/json; charset=utf-8'
       body JSON.generate(content)
     end
+
+    protected
+
+    # Method for overriding controller executing (any route)
+    # Must be protected
+    def execute(method)
+      # before hooks
+      check_access!
+      # You can also check which method is calling (`method` argument)
+      super # execute calling method
+      # after hooks
+      to_json body
+    rescue => exception # 500 error handling
+      body render :'errors/500' # `render` is alias for `view`
+      raise exception # needing for base-controllers or helpers
+    end
   end
 end
 ```
@@ -151,17 +277,18 @@ Flame::Render use Tilt engine.
 
 Caching enabled in production and disabled in development (`config[:environment]`).
 
-Methods for rendering: `view` and `render` (receive file-name as String or Symbol, and options).
+Methods for rendering: `view` (recommended for controller's methods) and `render` (recommended for partial renders at view, but alias for `view`).
+Receive file-name as String or Symbol, and render-options.
 
-Layouts are supported.
+Layouts are supported by default (if compiled `layout.*` file found). Also nested layouts.
 
-If file-name begining from `_` (`_part.erb`) - layout is disabled by default.
+If file-name beginning from `_` (`_part.erb`) - layout is disabled by default.
 
 All controllers methods are available from templates (controller's scope by default).
 
 # Models
 
-No models by Flame. Use what you want. I recommend Sequel.
+No models by Flame. Use what you want. I recommend [Sequel](http://sequel.jeremyevans.net/).
 
 # Conclusion
 
