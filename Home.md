@@ -239,8 +239,9 @@ module MyProject
       { result: 'success', data: 'Welcome!' }
     end
 
-    # And 404 handling!
-    # Attention: hooks will executing (default_body method calling by `execute` method)
+    private
+
+    # And 404 handling! (or there is can be 500)
     def default_body
       view :'error/404'
     end
