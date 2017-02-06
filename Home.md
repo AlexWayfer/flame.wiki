@@ -120,10 +120,8 @@ mount ParentController do
     ## URL-path as method-name by default
     ## :bye - controller's method name
 
-  defaults
     ## if you don't refine all public-method of controller (as `:my_name` for now)
-    ## you must write this method in block after all refining
-    ## for mounting remaining methods by default
+    ## remain actions will be mount automautically
     ## (REST-matching, or with GET HTTP-method and path as method-name)
 
   # You can mount children controllers
@@ -157,16 +155,17 @@ get '/', :index
 post '/', :create
 get '/:id', :show
 put '/:id', :update
+patch '/:id', :patch
 delete '/:id', :delete
 ```
 
-`:show`, `:update` and `:delete` methods by default must have `id` argument:
+`:show`, `:update`, `:patch` and `:delete` methods by default must have `id` argument:
+
 ```ruby
 # controller.rb
 
   def show(id)
   end
-
 ```
 
 ## Config
@@ -197,6 +196,16 @@ Public instance methods (not inherited) - your actions.
 In this method you can write or invoke before-hooks, than call `super` (for ancestors `execute` method, and in the end of target-method call), then and after-hooks.
 `execute` method can be mixed by `include` or `prepend`.
 Also you can handling errors in `execute` method by `rescue` (re-raising of exception is recommended).
+
+```ruby
+def execute(method)
+  super
+rescue => exception
+  @my_var = true
+  body default_body # for re-rendering response with @my_var
+  raise exception
+end
+```
 
 Private methods for helpers (`model_params`, for example).
 
@@ -231,8 +240,8 @@ module MyProject
     end
 
     # And 404 handling!
-    # Attention: hooks will executing (not_found method calling as `super` in `execute` method)
-    def not_found
+    # Attention: hooks will executing (default_body method calling by `execute` method)
+    def default_body
       view :'error/404'
     end
   end
