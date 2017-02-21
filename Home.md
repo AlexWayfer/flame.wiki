@@ -195,15 +195,16 @@ Public instance methods (not inherited) - your actions.
 `execute` protected method is wrapper for any action execute, action-name (method-name) is argument.
 In this method you can write or invoke before-hooks, than call `super` (for ancestors `execute` method, and in the end of target-method call), then and after-hooks.
 `execute` method can be mixed by `include` or `prepend`.
-Also you can handling errors in `execute` method by `rescue` (re-raising of exception is recommended).
+Also you can handling errors in `execute` method by `server_error` method with `exception` argument (calling `super` is recommended).
 
 ```ruby
 def execute(method)
-  super
-rescue => exception
+  raise 'Error'
+end
+
+def server_error(exception) # => 'Error'
   @my_var = true
-  body default_body # for re-rendering response with @my_var
-  raise exception
+  super # for rendering default_body response with @my_var
 end
 ```
 
@@ -273,9 +274,11 @@ module MyProject
       super # execute calling method
       # after hooks
       to_json body
-    rescue => exception # 500 error handling
-      body render :'errors/500' # `render` is alias for `view`
-      raise exception # needing for base-controllers or helpers
+    end
+
+    def default_body # default body for statuses
+      # `render` is alias for `view`
+      render "errors/#{status}" if status == 500
     end
   end
 end
