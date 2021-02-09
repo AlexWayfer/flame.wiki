@@ -1,6 +1,6 @@
 # Content
 
-*   Application
+*   [Application](Application)
     *   [Rackup](Rackup)
     *   [Mounting](Mounting)
 *   [Config](Config)

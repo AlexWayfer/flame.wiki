@@ -35,7 +35,12 @@ end
 
 ## Helpers
 
-Private methods for helpers (`model_params`, for example).
+Private methods are just helpers (`#model_params`, for example).
+
+### Modules
+
+If you want to take out some scope of helpers
+(typically for reusing them in different controllers) — check [Helpers](Helpers) wiki page.
 
 ### Built-in
 
